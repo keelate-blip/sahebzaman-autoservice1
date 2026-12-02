@@ -1,4 +1,13 @@
+plugins { id 'com.android.application' }
 
-plugins {
-    id 'com.android.application' version '8.10.1' apply false
+android {
+    namespace 'ir.sahebzaman.autoservice'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'ir.sahebzaman.autoservice'
+        minSdk 23
+        targetSdk 28
+        versionCode 1
+        versionName '1.0.0'
+    }
 }
