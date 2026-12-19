@@ -2,6 +2,13 @@ package ir.sahebzaman.autoservice;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.content.Intent;
+import java.text.SimpleDateFormat;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.Locale;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Build;
@@ -105,7 +112,22 @@ public class MainActivity extends Activity {
     }
 
     @JavascriptInterface public void scheduleReminder(String id, String phone, String date, String message) {
-      activity.toast("یادآوری زمان‌بندی‌شده هنوز فعال نیست؛ در تاریخ یادآوری از بخش پیامک ارسال کنید.");
+      try {
+        if (phone == null || phone.trim().isEmpty() || message == null || message.trim().isEmpty() || date == null) {
+          activity.toast("اطلاعات یادآوری کامل نیست."); return;
+        }
+        Date due = new SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(date);
+        if (due == null) { activity.toast("تاریخ یادآوری معتبر نیست."); return; }
+        Calendar cal = Calendar.getInstance();
+        cal.setTime(due); cal.set(Calendar.HOUR_OF_DAY, 9); cal.set(Calendar.MINUTE, 0); cal.set(Calendar.SECOND, 0); cal.set(Calendar.MILLISECOND, 0);
+        if (cal.getTimeInMillis() <= System.currentTimeMillis()) { activity.toast("تاریخ یادآوری گذشته است؛ تاریخ آینده انتخاب کنید."); return; }
+        Intent intent = new Intent(activity, ReminderReceiver.class);
+        intent.putExtra("phone", phone.trim()); intent.putExtra("message", message);
+        int requestId = (int)(id == null ? System.currentTimeMillis() : id.hashCode());
+        PendingIntent pi = PendingIntent.getBroadcast(activity, requestId, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        AlarmManager alarms = (AlarmManager) activity.getSystemService(Context.ALARM_SERVICE);
+        if (alarms != null) { alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.getTimeInMillis(), pi); activity.toast("یادآوری پیامکی برای ساعت ۹ صبح تاریخ انتخاب‌شده تنظیم شد."); }
+      } catch (Exception e) { activity.toast("تنظیم یادآوری انجام نشد: " + e.getMessage()); }
     }
   }
 }
