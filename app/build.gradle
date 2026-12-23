@@ -4,10 +4,10 @@ android {
     namespace 'ir.sahebzaman.autoservice'
     compileSdk 35
     defaultConfig {
-        applicationId 'ir.sahebzaman.autoservice.test'
+        applicationId 'ir.sahebzaman.autoservice.pro'
         minSdk 23
         targetSdk 28
-        versionCode 5
-        versionName '1.4'
+        versionCode 17
+        versionName '17.0'
     }
 }
