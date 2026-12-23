@@ -75,6 +75,19 @@ public class MainActivity extends Activity {
     private final MainActivity activity;
     Bridge(MainActivity x) { activity = x; }
 
+
+    @JavascriptInterface public void shareText(String text) {
+      activity.runOnUiThread(() -> {
+        try {
+          Intent send = new Intent(Intent.ACTION_SEND);
+          send.setType("text/plain");
+          send.putExtra(Intent.EXTRA_SUBJECT, "فاکتور اتوسرویس صاحب الزمان");
+          send.putExtra(Intent.EXTRA_TEXT, text == null ? "" : text);
+          activity.startActivity(Intent.createChooser(send, "ارسال فاکتور با پیام‌رسان"));
+        } catch (Exception e) { activity.toast("باز کردن منوی اشتراک‌گذاری ناموفق بود."); }
+      });
+    }
+
     @JavascriptInterface public boolean hasSmsPermission() {
       return activity.smsPermissionGranted();
     }
