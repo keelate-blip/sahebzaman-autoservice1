@@ -9,6 +9,11 @@
         android:allowBackup="true"
         android:supportsRtl="true"
         android:usesCleartextTraffic="false">
+        <provider
+            android:name=".InvoiceFileProvider"
+            android:authorities="${applicationId}.invoicefiles"
+            android:exported="false"
+            android:grantUriPermissions="true" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
