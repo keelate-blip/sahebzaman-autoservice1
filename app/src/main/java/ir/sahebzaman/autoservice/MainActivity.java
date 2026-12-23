@@ -5,6 +5,15 @@ import android.app.Activity;
 import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.content.Intent;
+import android.net.Uri;
+import android.print.PrintAttributes;
+import android.print.PrintDocumentAdapter;
+import android.print.PrintDocumentInfo;
+import android.print.PageRange;
+import android.print.PrintManager;
+import android.os.CancellationSignal;
+import android.os.ParcelFileDescriptor;
+import android.webkit.WebViewClient;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
@@ -44,6 +53,64 @@ public class MainActivity extends Activity {
     web.addJavascriptInterface(new Bridge(this), "AndroidBridge");
     setContentView(web);
     web.loadUrl("file:///android_asset/index.html");
+  }
+
+
+  private void createAndShareInvoicePdf(String html, String fileName) {
+    try {
+      java.io.File dir = new java.io.File(getCacheDir(), "invoices");
+      if (!dir.exists()) dir.mkdirs();
+      java.io.File pdf = new java.io.File(dir, "invoice.pdf");
+      if (pdf.exists()) pdf.delete();
+      WebView pdfWeb = new WebView(this);
+      pdfWeb.getSettings().setJavaScriptEnabled(false);
+      pdfWeb.setWebViewClient(new WebViewClient() {
+        @Override public void onPageFinished(WebView view, String url) {
+          PrintDocumentAdapter adapter = view.createPrintDocumentAdapter("Invoice");
+          PrintAttributes attrs = new PrintAttributes.Builder()
+            .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+            .setResolution(new PrintAttributes.Resolution("invoice", "PDF", 300, 300))
+            .setMinMargins(new PrintAttributes.Margins(250, 250, 250, 250))
+            .build();
+          adapter.onLayout(null, attrs, new CancellationSignal(),
+            new PrintDocumentAdapter.LayoutResultCallback() {
+              @Override public void onLayoutFinished(PrintDocumentInfo info, boolean changed) {
+                try {
+                  ParcelFileDescriptor pfd = ParcelFileDescriptor.open(pdf,
+                    ParcelFileDescriptor.MODE_CREATE | ParcelFileDescriptor.MODE_TRUNCATE | ParcelFileDescriptor.MODE_READ_WRITE);
+                  adapter.onWrite(new PageRange[]{PageRange.ALL_PAGES}, pfd, new CancellationSignal(),
+                    new PrintDocumentAdapter.WriteResultCallback() {
+                      @Override public void onWriteFinished(PageRange[] pages) {
+                        view.destroy();
+                        sharePdfFile();
+                      }
+                      @Override public void onWriteFailed(CharSequence error) {
+                        view.destroy();
+                        toast("ساخت PDF ناموفق بود: " + error);
+                      }
+                    });
+                } catch (Exception e) { view.destroy(); toast("ذخیره PDF ناموفق بود: " + e.getMessage()); }
+              }
+              @Override public void onLayoutFailed(CharSequence error) {
+                view.destroy(); toast("آماده‌سازی PDF ناموفق بود: " + error);
+              }
+            }, null);
+        }
+      });
+      pdfWeb.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
+    } catch (Exception e) { toast("ساخت PDF انجام نشد: " + e.getMessage()); }
+  }
+
+  private void sharePdfFile() {
+    try {
+      Uri uri = Uri.parse("content://" + getPackageName() + ".invoicefiles/invoice.pdf");
+      Intent send = new Intent(Intent.ACTION_SEND);
+      send.setType("application/pdf");
+      send.putExtra(Intent.EXTRA_STREAM, uri);
+      send.setClipData(android.content.ClipData.newUri(getContentResolver(), "فاکتور PDF", uri));
+      send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+      startActivity(Intent.createChooser(send, "ارسال فاکتور PDF مهرشده"));
+    } catch (Exception e) { toast("اشتراک‌گذاری PDF ناموفق بود: " + e.getMessage()); }
   }
 
   private boolean smsPermissionGranted() {
@@ -95,6 +162,10 @@ public class MainActivity extends Activity {
           activity.startActivity(Intent.createChooser(send, "ارسال فاکتور با پیام‌رسان"));
         } catch (Exception e) { activity.toast("باز کردن منوی اشتراک‌گذاری ناموفق بود."); }
       });
+    }
+
+    @JavascriptInterface public void shareInvoicePdf(String html, String fileName) {
+      activity.runOnUiThread(() -> activity.createAndShareInvoicePdf(html == null ? "" : html, fileName));
     }
 
     @JavascriptInterface public boolean hasSmsPermission() {
