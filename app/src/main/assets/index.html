@@ -53,7 +53,7 @@ function renderHistory(){let q=(invoiceSearch.value||'').toLowerCase();let a=[..
 function reprint(id){let x=db.invoices.find(i=>i.id===id);prepareReceipt(x);window.print()}
 function renderDue(){let a=db.invoices.filter(x=>x.reminder&&x.reminder<=today()&&x.phone);dueList.innerHTML=a.length?a.map(x=>`<div style="padding:9px 0;border-bottom:1px solid var(--line)"><b>${esc(x.name)}</b> — ${esc(x.phone)} — سررسید ${x.reminder}<div class="actions"><a class="btn" style="text-decoration:none" href="sms:${encodeURIComponent(x.phone)}?body=${encodeURIComponent('مشتری گرامی، زمان سرویس و تعویض روغن خودروی شما فرا رسیده است. منتظر دیدار شما در '+db.shop.name+' هستیم. تلفن: '+db.shop.phone+' آدرس: '+db.shop.address)}">باز کردن پیامک</a></div></div>`).join(''):'یادآوری سررسیدشده‌ای وجود ندارد.'}
 
-function normalizeSearch(s){return String(s||'').toLowerCase().replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\\s\\-،,ـ]/g,'').replace(/ایران/g,'');}
+function normalizeSearch(s){return String(s||'').toLowerCase().replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\s\-،,ـ]/g,'').replace(/ایران/g,'');}
 function clearPlateSearch(){document.getElementById('plateQuery').value='';document.getElementById('plateResults').textContent='شماره پلاک را وارد کنید.';}
 function advancedPlateSearch(){
  const q=normalizeSearch(document.getElementById('plateQuery').value), out=document.getElementById('plateResults');
