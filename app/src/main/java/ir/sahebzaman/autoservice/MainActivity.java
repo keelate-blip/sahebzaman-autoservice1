@@ -19,6 +19,9 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
+import android.graphics.Color;
+import android.view.Window;
+import android.view.WindowManager;
 import java.util.ArrayList;
 
 public class MainActivity extends Activity {
@@ -27,9 +30,15 @@ public class MainActivity extends Activity {
 
   @Override public void onCreate(Bundle b) {
     super.onCreate(b);
+    getWindow().setStatusBarColor(Color.rgb(11,53,46));
+    getWindow().setNavigationBarColor(Color.rgb(11,53,46));
     web = new WebView(this);
+    web.setBackgroundColor(Color.rgb(244,247,246));
     web.getSettings().setJavaScriptEnabled(true);
     web.getSettings().setDomStorageEnabled(true);
+    web.getSettings().setAllowFileAccess(true);
+    web.getSettings().setAllowContentAccess(true);
+    if (Build.VERSION.SDK_INT >= 26) web.getSettings().setSafeBrowsingEnabled(true);
     web.setWebViewClient(new WebViewClient());
     web.setWebChromeClient(new WebChromeClient());
     web.addJavascriptInterface(new Bridge(this), "AndroidBridge");
