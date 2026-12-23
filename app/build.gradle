@@ -7,7 +7,7 @@ android {
         applicationId 'ir.sahebzaman.autoservice.s24'
         minSdk 23
         targetSdk 28
-        versionCode 19
-        versionName '19.0'
+        versionCode 20
+        versionName '20.0'
     }
 }
