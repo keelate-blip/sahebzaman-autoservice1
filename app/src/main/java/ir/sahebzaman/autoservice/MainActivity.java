@@ -6,13 +6,8 @@ import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.content.Intent;
 import android.net.Uri;
-import android.print.PrintAttributes;
-import android.print.PrintDocumentAdapter;
-import android.print.PrintDocumentInfo;
-import android.print.PageRange;
-import android.print.PrintManager;
-import android.os.CancellationSignal;
-import android.os.ParcelFileDescriptor;
+import android.graphics.pdf.PdfDocument;
+import android.view.View;
 import android.webkit.WebViewClient;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
@@ -57,48 +52,49 @@ public class MainActivity extends Activity {
 
 
   private void createAndShareInvoicePdf(String html, String fileName) {
-    try {
-      java.io.File dir = new java.io.File(getCacheDir(), "invoices");
-      if (!dir.exists()) dir.mkdirs();
-      java.io.File pdf = new java.io.File(dir, "invoice.pdf");
-      if (pdf.exists()) pdf.delete();
-      WebView pdfWeb = new WebView(this);
-      pdfWeb.getSettings().setJavaScriptEnabled(false);
-      pdfWeb.setWebViewClient(new WebViewClient() {
-        @Override public void onPageFinished(WebView view, String url) {
-          PrintDocumentAdapter adapter = view.createPrintDocumentAdapter("Invoice");
-          PrintAttributes attrs = new PrintAttributes.Builder()
-            .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
-            .setResolution(new PrintAttributes.Resolution("invoice", "PDF", 300, 300))
-            .setMinMargins(new PrintAttributes.Margins(250, 250, 250, 250))
-            .build();
-          adapter.onLayout(null, attrs, new CancellationSignal(),
-            new PrintDocumentAdapter.LayoutResultCallback() {
-              @Override public void onLayoutFinished(PrintDocumentInfo info, boolean changed) {
-                try {
-                  ParcelFileDescriptor pfd = ParcelFileDescriptor.open(pdf,
-                    ParcelFileDescriptor.MODE_CREATE | ParcelFileDescriptor.MODE_TRUNCATE | ParcelFileDescriptor.MODE_READ_WRITE);
-                  adapter.onWrite(new PageRange[]{PageRange.ALL_PAGES}, pfd, new CancellationSignal(),
-                    new PrintDocumentAdapter.WriteResultCallback() {
-                      @Override public void onWriteFinished(PageRange[] pages) {
-                        view.destroy();
-                        sharePdfFile();
-                      }
-                      @Override public void onWriteFailed(CharSequence error) {
-                        view.destroy();
-                        toast("ساخت PDF ناموفق بود: " + error);
-                      }
-                    });
-                } catch (Exception e) { view.destroy(); toast("ذخیره PDF ناموفق بود: " + e.getMessage()); }
-              }
-              @Override public void onLayoutFailed(CharSequence error) {
-                view.destroy(); toast("آماده‌سازی PDF ناموفق بود: " + error);
-              }
-            }, null);
+    final WebView pdfWeb = new WebView(this);
+    pdfWeb.getSettings().setJavaScriptEnabled(false);
+    pdfWeb.setBackgroundColor(Color.WHITE);
+    pdfWeb.setWebViewClient(new WebViewClient() {
+      @Override public void onPageFinished(WebView view, String url) {
+        try {
+          float density = getResources().getDisplayMetrics().density;
+          int widthPx = Math.round(595 * density);
+          int pageHeightPx = Math.round(842 * density);
+          pdfWeb.measure(View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+          int contentHeight = Math.max(pdfWeb.getMeasuredHeight(), Math.round(pdfWeb.getContentHeight() * density));
+          pdfWeb.layout(0, 0, widthPx, contentHeight);
+          java.io.File dir = new java.io.File(getCacheDir(), "invoices");
+          if (!dir.exists()) dir.mkdirs();
+          java.io.File pdf = new java.io.File(dir, "invoice.pdf");
+          PdfDocument document = new PdfDocument();
+          int pageCount = Math.max(1, (int)Math.ceil((double)contentHeight / pageHeightPx));
+          for (int pageNo = 0; pageNo < pageCount; pageNo++) {
+            PdfDocument.PageInfo info = new PdfDocument.PageInfo.Builder(595, 842, pageNo + 1).create();
+            PdfDocument.Page page = document.startPage(info);
+            android.graphics.Canvas canvas = page.getCanvas();
+            canvas.save();
+            canvas.scale(1f / density, 1f / density);
+            canvas.translate(0, -pageNo * pageHeightPx);
+            canvas.clipRect(0, pageNo * pageHeightPx, widthPx, (pageNo + 1) * pageHeightPx);
+            pdfWeb.draw(canvas);
+            canvas.restore();
+            document.finishPage(page);
+          }
+          java.io.FileOutputStream output = new java.io.FileOutputStream(pdf);
+          document.writeTo(output);
+          output.close();
+          document.close();
+          pdfWeb.destroy();
+          sharePdfFile();
+        } catch (Exception e) {
+          pdfWeb.destroy();
+          toast("ساخت PDF ناموفق بود: " + e.getMessage());
         }
-      });
-      pdfWeb.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
-    } catch (Exception e) { toast("ساخت PDF انجام نشد: " + e.getMessage()); }
+      }
+    });
+    pdfWeb.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
   }
 
   private void sharePdfFile() {
