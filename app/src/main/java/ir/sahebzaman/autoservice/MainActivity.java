@@ -55,46 +55,64 @@ public class MainActivity extends Activity {
     final WebView pdfWeb = new WebView(this);
     pdfWeb.getSettings().setJavaScriptEnabled(false);
     pdfWeb.setBackgroundColor(Color.WHITE);
+    pdfWeb.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
     pdfWeb.setWebViewClient(new WebViewClient() {
       @Override public void onPageFinished(WebView view, String url) {
-        try {
-          float density = getResources().getDisplayMetrics().density;
-          int widthPx = Math.round(595 * density);
-          int pageHeightPx = Math.round(842 * density);
-          pdfWeb.measure(View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-          int contentHeight = Math.max(pdfWeb.getMeasuredHeight(), Math.round(pdfWeb.getContentHeight() * density));
-          pdfWeb.layout(0, 0, widthPx, contentHeight);
-          java.io.File dir = new java.io.File(getCacheDir(), "invoices");
-          if (!dir.exists()) dir.mkdirs();
-          java.io.File pdf = new java.io.File(dir, "invoice.pdf");
-          PdfDocument document = new PdfDocument();
-          int pageCount = Math.max(1, (int)Math.ceil((double)contentHeight / pageHeightPx));
-          for (int pageNo = 0; pageNo < pageCount; pageNo++) {
-            PdfDocument.PageInfo info = new PdfDocument.PageInfo.Builder(595, 842, pageNo + 1).create();
-            PdfDocument.Page page = document.startPage(info);
-            android.graphics.Canvas canvas = page.getCanvas();
-            canvas.save();
-            canvas.scale(1f / density, 1f / density);
-            canvas.translate(0, -pageNo * pageHeightPx);
-            canvas.clipRect(0, pageNo * pageHeightPx, widthPx, (pageNo + 1) * pageHeightPx);
-            pdfWeb.draw(canvas);
-            canvas.restore();
-            document.finishPage(page);
+        pdfWeb.postDelayed(() -> {
+          PdfDocument document = null;
+          try {
+            float density = getResources().getDisplayMetrics().density;
+            int widthPx = Math.round(595 * density);
+            int pageHeightPx = Math.round(842 * density);
+
+            pdfWeb.measure(
+              View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
+              View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            );
+            int measuredHeight = pdfWeb.getMeasuredHeight();
+            int contentHeight = Math.max(measuredHeight,
+              Math.round(pdfWeb.getContentHeight() * density));
+            if (contentHeight <= 0) contentHeight = pageHeightPx;
+
+            pdfWeb.layout(0, 0, widthPx, contentHeight);
+
+            java.io.File dir = new java.io.File(getCacheDir(), "invoices");
+            if (!dir.exists() && !dir.mkdirs()) {
+              throw new java.io.IOException("ساخت پوشه فاکتور ممکن نشد");
+            }
+            java.io.File pdf = new java.io.File(dir, "invoice.pdf");
+            document = new PdfDocument();
+            int pageCount = Math.max(1, (int)Math.ceil((double)contentHeight / pageHeightPx));
+
+            for (int pageNo = 0; pageNo < pageCount; pageNo++) {
+              PdfDocument.PageInfo info = new PdfDocument.PageInfo.Builder(595, 842, pageNo + 1).create();
+              PdfDocument.Page page = document.startPage(info);
+              android.graphics.Canvas canvas = page.getCanvas();
+              canvas.save();
+              canvas.scale(1f / density, 1f / density);
+              canvas.translate(0, -pageNo * pageHeightPx);
+              canvas.clipRect(0, pageNo * pageHeightPx, widthPx, (pageNo + 1) * pageHeightPx);
+              pdfWeb.draw(canvas);
+              canvas.restore();
+              document.finishPage(page);
+            }
+
+            try (java.io.FileOutputStream output = new java.io.FileOutputStream(pdf)) {
+              document.writeTo(output);
+            }
+            document.close();
+            document = null;
+            pdfWeb.destroy();
+            sharePdfFile();
+          } catch (Exception e) {
+            if (document != null) document.close();
+            pdfWeb.destroy();
+            toast("ساخت PDF ناموفق بود: " + e.getMessage());
           }
-          java.io.FileOutputStream output = new java.io.FileOutputStream(pdf);
-          document.writeTo(output);
-          output.close();
-          document.close();
-          pdfWeb.destroy();
-          sharePdfFile();
-        } catch (Exception e) {
-          pdfWeb.destroy();
-          toast("ساخت PDF ناموفق بود: " + e.getMessage());
-        }
+        }, 350);
       }
     });
-    pdfWeb.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
+    pdfWeb.loadDataWithBaseURL(null, html == null ? "" : html, "text/html", "UTF-8", null);
   }
 
   private void sharePdfFile() {
