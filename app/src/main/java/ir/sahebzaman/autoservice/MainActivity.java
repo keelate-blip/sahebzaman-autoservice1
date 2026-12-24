@@ -54,38 +54,43 @@ public class MainActivity extends Activity {
   private void createAndShareInvoicePdf(String html, String fileName) {
     final WebView pdfWeb = new WebView(this);
     pdfWeb.getSettings().setJavaScriptEnabled(false);
+    pdfWeb.getSettings().setDomStorageEnabled(false);
+    pdfWeb.getSettings().setDefaultTextEncodingName("UTF-8");
     pdfWeb.setBackgroundColor(Color.WHITE);
     pdfWeb.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+    pdfWeb.setVisibility(View.VISIBLE);
     pdfWeb.setWebViewClient(new WebViewClient() {
       @Override public void onPageFinished(WebView view, String url) {
         pdfWeb.postDelayed(() -> {
           PdfDocument document = null;
           try {
             float density = getResources().getDisplayMetrics().density;
-            int widthPx = Math.round(595 * density);
-            int pageHeightPx = Math.round(842 * density);
+            final int pageWidthPt = 595, pageHeightPt = 842;
+            int widthPx = Math.round(pageWidthPt * density);
+            int pageHeightPx = Math.round(pageHeightPt * density);
 
             pdfWeb.measure(
               View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
               View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
             );
-            int measuredHeight = pdfWeb.getMeasuredHeight();
-            int contentHeight = Math.max(measuredHeight,
-              Math.round(pdfWeb.getContentHeight() * density));
-            if (contentHeight <= 0) contentHeight = pageHeightPx;
-
+            int contentHeight = Math.max(
+              Math.round(pdfWeb.getContentHeight() * density),
+              pdfWeb.getMeasuredHeight()
+            );
+            if (contentHeight <= 0) throw new java.io.IOException("محتوای فاکتور بارگذاری نشد؛ دوباره تلاش کنید");
+            contentHeight = Math.max(contentHeight, Math.round(300 * density));
             pdfWeb.layout(0, 0, widthPx, contentHeight);
+            pdfWeb.invalidate();
+            pdfWeb.requestLayout();
 
             java.io.File dir = new java.io.File(getCacheDir(), "invoices");
-            if (!dir.exists() && !dir.mkdirs()) {
-              throw new java.io.IOException("ساخت پوشه فاکتور ممکن نشد");
-            }
+            if (!dir.exists() && !dir.mkdirs()) throw new java.io.IOException("ساخت پوشه فاکتور ممکن نشد");
             java.io.File pdf = new java.io.File(dir, "invoice.pdf");
             document = new PdfDocument();
             int pageCount = Math.max(1, (int)Math.ceil((double)contentHeight / pageHeightPx));
 
             for (int pageNo = 0; pageNo < pageCount; pageNo++) {
-              PdfDocument.PageInfo info = new PdfDocument.PageInfo.Builder(595, 842, pageNo + 1).create();
+              PdfDocument.PageInfo info = new PdfDocument.PageInfo.Builder(pageWidthPt, pageHeightPt, pageNo + 1).create();
               PdfDocument.Page page = document.startPage(info);
               android.graphics.Canvas canvas = page.getCanvas();
               canvas.save();
@@ -99,6 +104,7 @@ public class MainActivity extends Activity {
 
             try (java.io.FileOutputStream output = new java.io.FileOutputStream(pdf)) {
               document.writeTo(output);
+              output.flush();
             }
             document.close();
             document = null;
@@ -109,10 +115,12 @@ public class MainActivity extends Activity {
             pdfWeb.destroy();
             toast("ساخت PDF ناموفق بود: " + e.getMessage());
           }
-        }, 350);
+        }, 900);
       }
     });
-    pdfWeb.loadDataWithBaseURL(null, html == null ? "" : html, "text/html", "UTF-8", null);
+    String safeHtml = (html == null ? "" : html);
+    if (!safeHtml.contains("<html")) throw new IllegalArgumentException("ساختار فاکتور HTML معتبر نیست");
+    pdfWeb.loadDataWithBaseURL("file:///android_asset/", safeHtml, "text/html", "UTF-8", null);
   }
 
   private void sharePdfFile() {
