@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="900" viewBox="0 0 900 900">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#102b50"/><stop offset="1" stop-color="#071322"/></linearGradient></defs>
+<circle cx="450" cy="450" r="420" fill="white" stroke="#b99548" stroke-width="18"/>
+<circle cx="450" cy="450" r="385" fill="url(#g)" stroke="#d8b66a" stroke-width="7"/>
+<circle cx="450" cy="450" r="325" fill="none" stroke="#d8b66a" stroke-width="3" stroke-dasharray="9 12"/>
+<g fill="#f4df9b" text-anchor="middle" font-family="sans-serif">
+<text x="450" y="265" font-size="56" font-weight="bold">اتوسرویس</text>
+<text x="450" y="350" font-size="48">صاحب‌الزمان</text>
+<text x="450" y="535" font-size="42">خدمات تخصصی خودرو</text>
+<text x="450" y="620" font-size="34">مهر اختصاصی مجموعه</text>
+</g>
+<path d="M260 430 H640 M300 460 H600" stroke="#d8b66a" stroke-width="5" stroke-linecap="round"/>
+<text x="450" y="735" fill="#f4df9b" text-anchor="middle" font-family="sans-serif" font-size="28">AI PRO • AUTO SERVICE</text>
+</svg>
